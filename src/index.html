@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mapixel</title>
+<style>
+:root{
+  --bg:#0f1013; --panel:#16181d; --panel2:#1d2027; --border:#282c34;
+  --text:#eceef2; --muted2:#82869e; --accent:#5be3c0; --accent-dim:#204238;
+  --danger:#f0576c; --mono:'JetBrains Mono',Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;overflow:hidden;user-select:none}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:linear-gradient(180deg,#181a20,#141519);border-bottom:1px solid var(--border)}
+header h1{font-size:16px;margin:0;font-weight:800;letter-spacing:.2px}
+header h1 b{color:var(--accent);font-weight:800}
+header .sub{color:var(--muted2);font-size:11px}
+.app{display:grid;grid-template-columns:64px 1fr 270px;height:calc(100vh - 41px)}
+.toolcol{background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:6px}
+.toolbtn{width:42px;height:42px;border-radius:10px;background:transparent;border:1px solid transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted2);transition:background .12s,color .12s}
+.toolbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.toolbtn:hover{background:var(--panel2);color:var(--text)}
+.toolbtn.active{background:var(--accent-dim);color:var(--accent);border-color:var(--accent)}
+.panel{background:var(--panel);overflow-y:auto;padding:14px 14px 48px 14px}
+.panel.right{border-left:1px solid var(--border)}
+.group{margin-bottom:20px}
+.group h3{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted2);margin:0 0 10px;font-weight:700}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:7px 9px;font-size:12px;cursor:pointer;font-family:var(--sans);transition:border-color .12s,transform .05s}
+button:hover{border-color:var(--accent)}
+button:active{transform:translateY(1px)}
+button.full{width:100%;margin-bottom:6px}
+button.danger:hover{border-color:var(--danger);color:var(--danger)}
+button.primary{background:linear-gradient(180deg,#68ecc9,#43c5a4);color:#0a1512;border:none;font-weight:700}
+button.primary:hover{filter:brightness(1.08)}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.btnrow3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=text],input[type=number],select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:6px 7px;font-size:12px}
+input[type=text]:focus,input[type=number]:focus,select:focus{outline:none;border-color:var(--accent)}
+label.small{font-size:11px;color:var(--muted2);display:block;margin:7px 0 3px}
+label.checkline{font-size:11px;color:var(--muted2);display:flex;align-items:center;gap:6px;margin:7px 0}
+.centerwrap{position:relative;overflow:hidden;background:#08090b}
+.canvaswrap{position:absolute;inset:0;overflow:auto;cursor:crosshair}
+.canvaswrap.panning{cursor:grabbing}
+.canvaswrap::-webkit-scrollbar{width:10px;height:10px}
+#pad{position:relative}
+#stage{position:relative;box-shadow:0 0 0 1px #000,0 12px 40px rgba(0,0,0,0.5);background:
+  linear-gradient(45deg,#24262d 25%,transparent 25%),
+  linear-gradient(-45deg,#24262d 25%,transparent 25%),
+  linear-gradient(45deg,transparent 75%,#24262d 75%),
+  linear-gradient(-45deg,transparent 75%,#24262d 75%);
+  background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0}
+canvas{image-rendering:pixelated;display:block;position:absolute;top:0;left:0}
+#dropHint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--muted2);pointer-events:none;z-index:5}
+#dropHint.hidden{display:none}
+#dropHint .ico{width:56px;height:56px;stroke:var(--muted2);fill:none;stroke-width:1.2}
+.paletteGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.swatch{width:100%;aspect-ratio:1;border-radius:6px;border:2px solid transparent;cursor:pointer;position:relative;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06)}
+.swatch.sel{border-color:var(--accent)}
+.swatch.excluded{opacity:.28}
+.swatch .del{position:absolute;top:-5px;right:-5px;width:13px;height:13px;background:var(--danger);border-radius:50%;font-size:9px;line-height:13px;text-align:center;color:#fff;display:none}
+.swatch .keep{position:absolute;top:-5px;left:-5px;width:13px;height:13px;background:#0009;border:1px solid rgba(255,255,255,0.5);border-radius:50%;font-size:9px;line-height:11px;text-align:center;color:#fff}
+.swatch:hover .del{display:block}
+.row{display:flex;gap:7px;align-items:center}
+.colorPreview{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);flex-shrink:0}
+.hexval{font-family:var(--mono);font-size:11px;color:var(--muted2)}
+.toolbar{display:flex;gap:16px;align-items:center;padding:8px 18px;background:var(--panel2);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.toolbar select,.toolbar input[type=number]{width:64px}
+.toolbar .row label{font-size:11px;color:var(--muted2)}
+.zoomrow{display:flex;align-items:center;gap:6px}
+.zoombtn{width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:7px}
+.statline{font-size:11px;color:var(--muted2);margin-left:auto}
+.divider{height:1px;background:var(--border);margin:12px 0}
+.badge{display:inline-block;background:var(--panel2);border:1px solid var(--border);border-radius:5px;padding:2px 7px;font-size:10px;color:var(--muted2)}
+.statgrid{display:grid;grid-template-columns:1fr auto;gap:6px 8px;font-size:11px}
+.statgrid .k{color:var(--muted2)}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:5px}
+::-webkit-scrollbar-thumb:hover{background:#3a3e48}
+.iconbtn{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--panel2);border:1px solid var(--border);color:var(--muted2);cursor:pointer;flex-shrink:0}
+.iconbtn:hover{border-color:var(--accent);color:var(--text)}
+.iconbtn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tbtn{display:inline-flex;align-items:center;gap:6px}
+.tbtn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.group h3{display:flex;align-items:center;gap:7px}
+.group h3 svg{width:13px;height:13px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.helpBtn{width:30px;height:30px;border-radius:50%;background:var(--panel2);border:1px solid var(--border);color:var(--muted2);display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:700;font-size:14px;margin-left:8px}
+.helpBtn:hover{border-color:var(--accent);color:var(--accent)}
+#helpOverlay{position:fixed;inset:0;background:rgba(5,6,8,0.7);backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;z-index:100}
+#helpOverlay.open{display:flex}
+#helpModal{width:640px;max-width:92vw;max-height:80vh;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,0.6);display:flex;flex-direction:column;overflow:hidden}
+#helpModal header{background:var(--panel2);padding:14px 18px}
+#helpModal header h2{margin:0;font-size:15px;font-weight:800}
+#helpCloseBtn{margin-left:auto;width:28px;height:28px;border-radius:8px;background:transparent;border:1px solid var(--border);color:var(--muted2);cursor:pointer;display:flex;align-items:center;justify-content:center}
+#helpCloseBtn:hover{border-color:var(--danger);color:var(--danger)}
+#helpSearchWrap{padding:12px 18px 0}
+#helpSearch{width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:9px;padding:9px 12px;color:var(--text);font-size:13px}
+#helpSearch:focus{outline:none;border-color:var(--accent)}
+#helpList{overflow-y:auto;padding:12px 18px 18px;flex:1}
+.helpItem{padding:11px 12px;border-radius:9px;margin-bottom:8px;background:var(--panel2);border:1px solid var(--border)}
+.helpItem .cat{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);font-weight:700;margin-bottom:3px}
+.helpItem .title{font-weight:700;font-size:13px;margin-bottom:3px}
+.helpItem .desc{color:var(--muted2);font-size:12px;line-height:1.5}
+#helpEmpty{color:var(--muted2);text-align:center;padding:30px 0;font-size:12px;display:none}
+.presetWrap{position:relative}
+.presetMenu{position:absolute;top:calc(100% + 6px);right:0;width:240px;max-height:320px;overflow-y:auto;background:var(--panel2);border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,0.5);z-index:50;display:none;padding:6px}
+.presetMenu.open{display:block}
+.presetMenu .presetItem{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;cursor:pointer;font-size:12px}
+.presetMenu .presetItem:hover{background:var(--panel)}
+.presetMenu .presetSwatches{display:flex;flex-shrink:0}
+.presetMenu .presetSwatches span{width:9px;height:14px;display:inline-block}
+.presetMenu .presetName{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.presetMenu .presetEmpty{color:var(--muted2);font-size:11px;padding:10px 8px;text-align:center}
+.presetMenu .presetLoadBtn{width:100%;margin-top:4px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Ma<b>Pixel</b></h1>
+  <div class="sub">Developed by Geigi, star this <a href="https://github.com/Geigu/Mapixel" target="_blank">repository</a> if this tool helped you :D</div>
+  <div class="statline" id="topStatus"></div>
+  <div class="statline" id="toolHint"></div>
+  <div class="helpBtn" id="helpBtn" title="Help &amp; search">?</div>
+</header>
+
+<div id="helpOverlay">
+  <div id="helpModal">
+    <header class="row">
+      <h2>Help &amp; feature search</h2>
+      <div id="helpCloseBtn"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></div>
+    </header>
+    <div id="helpSearchWrap">
+      <input type="text" id="helpSearch" placeholder="Search e.g. 'brush', 'palette', 'zoom', 'export'...">
+    </div>
+    <div id="helpList"></div>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="row">
+    <label>Brush</label>
+    <input type="number" id="brushSize" min="1" max="100" value="1">
+    <span class="badge">px</span>
+  </div>
+  <div class="zoomrow">
+    <label>Zoom</label>
+    <button class="zoombtn" id="zoomOut">-</button>
+    <input type="range" id="zoomSlider" min="-6" max="6" value="0" step="0.25" style="width:110px">
+    <button class="zoombtn" id="zoomIn">+</button>
+    <span id="zoomVal" class="badge">100%</span>
+    <button id="fitBtn">Fit</button>
+  </div>
+  <div class="row">
+    <button id="undoBtn" class="tbtn"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-1"/></svg>Undo</button>
+    <button id="redoBtn" class="tbtn"><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h1"/></svg>Redo</button>
+    <button id="gridToggle" class="active tbtn"><svg viewBox="0 0 24 24"><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>Grid</button>
+  </div>
+  <div class="row">
+    <button id="flipH" class="tbtn"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M17 8l3 4-3 4M7 8l-3 4 3 4"/></svg>Flip H</button>
+    <button id="flipV" class="tbtn"><svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M8 7l4-3 4 3M8 17l4 3 4-3"/></svg>Flip V</button>
+    <button id="rotate90" class="tbtn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Rotate 90</button>
+  </div>
+</div>
+
+<div class="app">
+
+  <div class="toolcol" id="toolcol"></div>
+
+  <div class="centerwrap" id="centerwrap">
+    <div class="canvaswrap" id="canvasWrap">
+      <div id="pad">
+        <div id="stage">
+          <canvas id="mainCanvas" width="32" height="32"></canvas>
+          <canvas id="overlayCanvas" width="32" height="32"></canvas>
+        </div>
+      </div>
+    </div>
+    <div id="dropHint">
+      <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+      <div>Drag &amp; drop an image here<br>or pick a tool on the left and click "Upload image"</div>
+    </div>
+  </div>
+
+  <div class="panel right">
+    <div class="group">
+      <h3><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>Image</h3>
+      <input type="file" id="fileInput" accept="image/*" style="display:none">
+      <button class="full" id="uploadBtn">Upload image</button>
+      <button class="full" id="newCanvasBtn">New blank canvas</button>
+    </div>
+
+    <div class="group">
+      <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c1.5 0 2-1 2-2s-.5-1.5-.5-2.5S14.5 15 16 15h1a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z"/></svg>Color</h3>
+      <div class="row">
+        <div class="colorPreview" id="currentColorPreview"></div>
+        <div>
+          <div class="hexval" id="currentHex">#5BE3C0</div>
+          <div class="hexval" id="currentRgb">rgb(91,227,192)</div>
+        </div>
+      </div>
+      <label class="small">Hex</label>
+      <input type="text" id="hexInput" value="#5BE3C0">
+      <button class="full" id="addToPaletteBtn" style="margin-top:6px">Add to palette</button>
+    </div>
+
+    <div class="group">
+      <h3 style="justify-content:space-between">
+        <span style="display:flex;align-items:center;gap:7px"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Palette <span class="badge" id="paletteCount">0 colors</span></span>
+        <div class="presetWrap">
+          <div class="iconbtn" id="presetArrowBtn" title="Palette presets">
+            <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+          <div class="presetMenu" id="presetMenu">
+            <div id="presetList"></div>
+            <input type="file" id="presetFolderInput" webkitdirectory directory multiple style="display:none">
+            <button class="presetLoadBtn" id="presetLoadFolderBtn">Choose "Palettes" folder…</button>
+          </div>
+        </div>
+      </h3>
+      <div class="paletteGrid" id="paletteGrid"></div>
+      <div class="badge" style="margin-top:6px;display:block">Click a swatch to select it. Click the small dot (top-left) to keep/exclude it for color reduction below.</div>
+      <div class="btnrow" style="margin-top:8px">
+        <button id="sortPaletteBtn">Sort</button>
+        <button id="clearPaletteBtn" class="danger">Clear</button>
+      </div>
+      <div class="divider"></div>
+      <label class="small">Extract from image</label>
+      <div class="row">
+        <input type="number" id="extractCount" value="8" min="2" max="64" style="width:60px">
+        <button id="extractBtn" style="flex:1">Extract</button>
+      </div>
+      <div class="divider"></div>
+      <div class="btnrow">
+        <button id="importJsonBtn">Import JSON</button>
+        <button id="exportJsonBtn">Export JSON</button>
+      </div>
+      <div class="btnrow">
+        <button id="importPngBtn">Import PNG</button>
+        <button id="exportGplBtn">Export .gpl</button>
+      </div>
+      <input type="file" id="paletteFileInput" accept=".json" style="display:none">
+      <input type="file" id="palettePngInput" accept="image/*" style="display:none">
+    </div>
+
+    <div class="group">
+      <h3><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="3 3"/></svg>Selection</h3>
+      <div class="row">
+        <div id="selectionInfo" class="badge">No selection</div>
+        <button id="clearSelectionBtn">Clear</button>
+      </div>
+      <label class="small">Wand tolerance <span id="wandTolVal" class="badge">18</span></label>
+      <input type="range" id="wandTolerance" min="1" max="100" value="18">
+      <label class="checkline"><input type="checkbox" id="wandContiguous" checked>Contiguous only (flood fill)</label>
+    </div>
+
+    <div class="group">
+      <h3><svg viewBox="0 0 24 24"><path d="M4 12h16M4 6h10M4 18h7"/></svg>Reduce to kept colors</h3>
+      <div class="badge" style="display:block;margin-bottom:6px">Uses the palette above. Un-keep colors you don't want, then reduce - every pixel snaps to the nearest kept color.</div>
+      <div class="btnrow">
+        <button id="keepAllBtn">Keep all</button>
+        <button id="keepNoneBtn">Keep none</button>
+      </div>
+      <button class="full primary" id="reduceToKeptBtn" style="margin-top:6px">Reduce image to kept colors</button>
+      <label class="checkline"><input type="checkbox" id="showChangedCheck">Show changed pixels (dashed, screen-only, not exported)</label>
+    </div>
+
+    <div class="group">
+      <h3><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0Z"/><path d="M3 12h18"/></svg>Palette Mapping</h3>
+      <label class="small">Method</label>
+      <select id="mapMethod">
+        <option value="lab">CIE Lab + Delta-E</option>
+        <option value="rgb">RGB distance</option>
+      </select>
+      <label class="checkline"><input type="checkbox" id="autoDitherCheck">Dithering (reduces banding)</label>
+      <label class="small">Dither amount <span id="ditherAmountVal" class="badge">70%</span></label>
+      <input type="range" id="ditherAmount" min="0" max="100" value="70">
+      <div class="badge" style="display:block;margin-top:6px">Lower = flatter / cleaner shapes. Higher = more gradient detail but grainier. There is a real trade-off: very few palette colors cannot fully preserve a complex photo.</div>
+      <button class="full primary" id="applyMappingBtn" style="margin-top:8px">Apply palette</button>
+    </div>
+
+    <div class="group">
+      <h3><svg viewBox="0 0 24 24"><path d="M12 21c-4-3-7-6.5-7-10a7 7 0 0 1 14 0c0 3.5-3 7-7 10Z"/></svg>Paint similar colors</h3>
+      <label class="small">Color A</label>
+      <input type="text" id="similarColorA" value="#5BE3C0">
+      <label class="small">Color B</label>
+      <input type="text" id="similarColorB" value="#1A1C2C">
+      <label class="small">Strength (tolerance) <span id="similarStrengthVal" class="badge">20</span></label>
+      <input type="range" id="similarStrength" min="1" max="60" value="20">
+      <label class="small">Target color</label>
+      <input type="text" id="similarTarget" value="#5BE3C0">
+      <button class="full" id="similarApplyBtn" style="margin-top:6px">Apply</button>
+    </div>
+
+    <div class="group">
+      <h3><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M4.2 4.2l2.8 2.8M17 17l2.8 2.8M3 12h4M17 12h4M4.2 19.8 7 17M17 7l2.8-2.8"/></svg>Optimization</h3>
+      <button class="full" id="aaRemoveBtn">Remove anti-aliasing</button>
+      <div class="divider"></div>
+      <label class="small">Dithering (manual)</label>
+      <div class="btnrow">
+        <button id="ditherBayer">Bayer</button>
+        <button id="ditherFS">Floyd-Steinberg</button>
+      </div>
+      <button class="full" id="ditherRemoveBtn">Remove dithering</button>
+      <div class="divider"></div>
+      <label class="small">Quick scale</label>
+      <div class="btnrow3">
+        <button data-scale="2">2x</button>
+        <button data-scale="4">4x</button>
+        <button data-scale="8">8x</button>
+      </div>
+      <div class="btnrow3" style="margin-top:8px">
+        <button data-scale="0.5">0.5x</button>
+        <button data-scale="0.25">0.25x</button>
+        <button id="checkDownscaleBtn">Check 1:1</button>
+      </div>
+      <div class="divider"></div>
+      <label class="small">Custom size (px)</label>
+      <div class="row">
+        <input type="number" id="customW" value="256" min="1" max="4000">
+        <span>x</span>
+        <input type="number" id="customH" value="256" min="1" max="4000">
+      </div>
+      <label class="checkline"><input type="checkbox" id="preserveDetailCheck" checked>No-crop box sampling (dominant color, keeps most detail)</label>
+      <button class="full" id="customResizeBtn" style="margin-top:6px">Resize to custom size</button>
+      <div class="row" style="margin-top:8px">
+        <div id="downscaleHint" class="badge">Downscale check: not run yet</div>
+      </div>
+      <div class="divider"></div>
+      <label class="small">Outline</label>
+      <select id="outlineMode">
+        <option value="black">Black</option>
+        <option value="color">Colored</option>
+        <option value="inner">Inner</option>
+      </select>
+      <button class="full" id="outlineBtn" style="margin-top:6px">Add outline</button>
+    </div>
+
+    <div class="group">
+      <h3><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Compare &amp; stats</h3>
+      <button class="full" id="compareBtn">Before / after</button>
+      <div class="statgrid">
+        <div class="k">Original</div><div id="statOrig">-</div>
+        <div class="k">Current</div><div id="statNow">-</div>
+        <div class="k">Reduction</div><div id="statReduction">-</div>
+        <div class="k">Size</div><div id="statSize">-</div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>Export</h3>
+      <button class="full primary" id="exportPngBtn">Export as PNG</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+const ICONS = {
+  pencil:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  line:'<circle cx="5" cy="19" r="1.5"/><circle cx="19" cy="5" r="1.5"/><path d="M6.5 17.5 17.5 6.5"/>',
+  rect:'<rect x="4" y="6" width="16" height="12" rx="1"/>',
+  fill:'<path d="M10 3 5 8l8 8 5-5Z"/><path d="M5 8l6 6"/><path d="M18 15c0 1.5-1.2 3-2 3s-2-1.5-2-3 2-3.5 2-3.5 2 2 2 3.5Z"/>',
+  fillAll:'<path d="M12 2 5 9h14Z"/><path d="M6 21h12"/><path d="M9 10h6v11H9Z"/>',
+  eraser:'<path d="M17 3 21 7 9 19H5v-4Z"/><path d="M9 19 3 13l6-6"/>',
+  picker:'<path d="M13.5 6.5 17.5 10.5"/><path d="M4 20l1-4 9.5-9.5a2.1 2.1 0 0 1 3 3L8 19l-4 1Z"/>',
+  select:'<rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="3 3"/>',
+  wand:'<path d="M4 20 14 10"/><path d="M14 4v3M19 6h3M17.5 4.5l2 2M17.5 7.5l2-2"/><path d="M8 4v2M6 6h2M4 9h2M9 9h2"/>',
+  pan:'<path d="M9 4v6M9 10 6 8m3 2 3-2"/><path d="M9 10v9a2 2 0 0 0 4 0v-4"/><path d="M13 15v-3a2 2 0 0 1 4 0v3"/><path d="M17 15v-1a2 2 0 0 1 4 0v3a5 5 0 0 1-5 5h-2a5 5 0 0 1-4.5-2.8L7 15"/>',
+  magic:'<path d="M12 4l1.5 4h4l-3.5 2.5L15.5 16 12 12.5 8.5 16 10 10.5 6.5 8H10.5Z"/>'
+};
+const TOOL_HINTS = {
+  pencil:'Draws pixels with the selected color.',
+  line:'Draws a straight line.',
+  rect:'Draws a rectangle outline.',
+  fill:'Fills a connected area of the same color.',
+  fillAll:'Replaces every pixel of that color across the whole canvas, not just connected ones.',
+  eraser:'Erases pixels.',
+  picker:'Picks a color from the canvas.',
+  select:'Drags a rectangular selection window; every following edit is limited to this area.',
+  wand:'Magic wand: click a pixel to select similar colors by chroma/lightness distance (tolerance slider below).',
+  pan:'Pans the canvas.',
+  magic:'RPMT: automatically removes stray outlier pixels that clearly do not belong.'
+};
+const TOOLS = [
+  {id:'pencil', label:'Pencil'},
+  {id:'line', label:'Line'},
+  {id:'rect', label:'Rectangle'},
+  {id:'fill', label:'Fill'},
+  {id:'fillAll', label:'Replace all'},
+  {id:'eraser', label:'Eraser'},
+  {id:'picker', label:'Picker'},
+  {id:'select', label:'Selection'},
+  {id:'wand', label:'Magic Wand'},
+  {id:'pan', label:'Pan'},
+  {id:'magic', label:'RPMT Clean'}
+];
+const toolcol = document.getElementById('toolcol');
+TOOLS.forEach((t,i)=>{
+  const b = document.createElement('div');
+  b.className = 'toolbtn tool'+(i===0?' active':'');
+  b.dataset.tool = t.id;
+  b.title = t.label;
+  b.innerHTML = '<svg viewBox="0 0 24 24">'+ICONS[t.id]+'</svg>';
+  toolcol.appendChild(b);
+});
+
+const mainCanvas = document.getElementById('mainCanvas');
+const overlay = document.getElementById('overlayCanvas');
+const ctx = mainCanvas.getContext('2d', {willReadFrequently:true});
+const octx = overlay.getContext('2d');
+const stage = document.getElementById('stage');
+const pad = document.getElementById('pad');
+const dropHint = document.getElementById('dropHint');
+const canvasWrap = document.getElementById('canvasWrap');
+const centerwrap = document.getElementById('centerwrap');
+
+let zoomExp = 0;
+let zoom = 1;
+let W = 32, H = 32;
+let history = [];
+let historyIndex = -1;
+let originalColorCount = 0;
+let currentTool = 'pencil';
+let brushSize = 1;
+let showGrid = true;
+let currentColor = {r:91,g:227,b:192,hex:'#5BE3C0'};
+let palette = [];
+let isDrawing = false;
+let lastPx = null;
+let dragStart = null;
+let compareMode = false;
+let originalImageData = null;
+let isPanning = false;
+let panStartX=0, panStartY=0, panScrollL=0, panScrollT=0;
+let spaceHeld = false;
+let selectionMask = null;
+let selectionBBox = null;
+let highlightMask = null;
+
+function zoomFromExp(e){ return Math.pow(1.35, e); }
+
+function setCanvasSize(w,h){
+  W=w; H=h;
+  mainCanvas.width=w; mainCanvas.height=h;
+  overlay.width=w; overlay.height=h;
+  selectionMask=null; selectionBBox=null; highlightMask=null;
+  updateSelectionInfo();
+  applyZoom();
+}
+function applyZoom(){
+  const cssW = Math.max(1, Math.round(W*zoom));
+  const cssH = Math.max(1, Math.round(H*zoom));
+  mainCanvas.style.width = cssW+'px'; mainCanvas.style.height = cssH+'px';
+  overlay.style.width = cssW+'px'; overlay.style.height = cssH+'px';
+  stage.style.width = cssW+'px'; stage.style.height = cssH+'px';
+  const padW = Math.max(cssW + 200, centerwrap.clientWidth);
+  const padH = Math.max(cssH + 200, centerwrap.clientHeight);
+  pad.style.width = padW+'px';
+  pad.style.height = padH+'px';
+  stage.style.position = 'absolute';
+  stage.style.left = ((padW-cssW)/2)+'px';
+  stage.style.top = ((padH-cssH)/2)+'px';
+  document.getElementById('zoomVal').textContent = Math.round(zoom*100)+'%';
+  drawGrid();
+}
+function setZoom(exp, keepCenter){
+  zoomExp = Math.max(-8, Math.min(8, exp));
+  zoom = zoomFromExp(zoomExp);
+  document.getElementById('zoomSlider').value = zoomExp;
+  applyZoom();
+  if(keepCenter) centerView();
+}
+function centerView(){
+  canvasWrap.scrollLeft = (pad.clientWidth - canvasWrap.clientWidth)/2;
+  canvasWrap.scrollTop = (pad.clientHeight - canvasWrap.clientHeight)/2;
+}
+function fitToScreen(){
+  const availW = centerwrap.clientWidth - 60;
+  const availH = centerwrap.clientHeight - 60;
+  const scale = Math.min(availW/W, availH/H);
+  const exp = Math.log(scale)/Math.log(1.35);
+  setZoom(exp, true);
+}
+
+setCanvasSize(32,32);
+ctx.clearRect(0,0,32,32);
+fitToScreen();
+pushHistory();
+
+function srgbToLinear(c){c/=255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+function rgbToXyz(r,g,b){
+  r=srgbToLinear(r);g=srgbToLinear(g);b=srgbToLinear(b);
+  return {
+    x:(r*0.4124+g*0.3576+b*0.1805)*100,
+    y:(r*0.2126+g*0.7152+b*0.0722)*100,
+    z:(r*0.0193+g*0.1192+b*0.9505)*100
+  };
+}
+function xyzToLab(x,y,z){
+  const refX=95.047,refY=100.0,refZ=108.883;
+  x/=refX;y/=refY;z/=refZ;
+  const f=t=>t>0.008856?Math.cbrt(t):(7.787*t+16/116);
+  const fx=f(x),fy=f(y),fz=f(z);
+  return {L:116*fy-16, a:500*(fx-fy), b:200*(fy-fz)};
+}
+function rgbToLab(r,g,b){const xyz=rgbToXyz(r,g,b);return xyzToLab(xyz.x,xyz.y,xyz.z);}
+function deltaE76(lab1,lab2){
+  const dL=lab1.L-lab2.L, da=lab1.a-lab2.a, db=lab1.b-lab2.b;
+  return Math.sqrt(dL*dL+da*da+db*db);
+}
+function rgbDist(r1,g1,b1,r2,g2,b2){
+  const dr=r1-r2,dg=g1-g2,db=b1-b2;
+  return Math.sqrt(dr*dr+dg*dg+db*db);
+}
+function hexToRgb(hex){
+  hex=hex.replace('#','');
+  if(hex.length===3) hex=hex.split('').map(c=>c+c).join('');
+  const num=parseInt(hex,16);
+  return {r:(num>>16)&255,g:(num>>8)&255,b:num&255};
+}
+function rgbToHex(r,g,b){return '#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('').toUpperCase();}
+
+function pushHistory(){
+  const snap = {data: ctx.getImageData(0,0,W,H), w:W, h:H};
+  history = history.slice(0,historyIndex+1);
+  history.push(snap);
+  historyIndex++;
+  if(history.length>60){history.shift();historyIndex--;}
+}
+function restoreSnap(snap){
+  if(snap.w!==W || snap.h!==H){
+    setCanvasSize(snap.w, snap.h);
+  }
+  ctx.putImageData(snap.data,0,0);
+  refreshStats();
+}
+function undo(){
+  if(historyIndex<=0) return;
+  historyIndex--;
+  restoreSnap(history[historyIndex]);
+}
+function redo(){
+  if(historyIndex>=history.length-1) return;
+  historyIndex++;
+  restoreSnap(history[historyIndex]);
+}
+document.getElementById('undoBtn').onclick=undo;
+document.getElementById('redoBtn').onclick=redo;
+window.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}
+  if(e.code==='Space'){ spaceHeld = true; canvasWrap.style.cursor='grab'; }
+});
+window.addEventListener('keyup',e=>{
+  if(e.code==='Space'){ spaceHeld = false; canvasWrap.style.cursor=''; }
+});
+
+function computeBBoxFromMask(mask){
+  let x0=W,y0=H,x1=-1,y1=-1;
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){
+      if(mask[y*W+x]){
+        if(x<x0)x0=x; if(y<y0)y0=y; if(x>x1)x1=x; if(y>y1)y1=y;
+      }
+    }
+  }
+  if(x1<0) return null;
+  return {x0,y0,x1,y1};
+}
+function drawDashedMaskOutline(mask, color){
+  octx.strokeStyle = color;
+  octx.lineWidth = 1.4/zoom;
+  octx.setLineDash([3/zoom,2/zoom]);
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){
+      if(!mask[y*W+x]) continue;
+      if(x===0 || !mask[y*W+x-1]){ octx.beginPath(); octx.moveTo(x,y); octx.lineTo(x,y+1); octx.stroke(); }
+      if(x===W-1 || !mask[y*W+x+1]){ octx.beginPath(); octx.moveTo(x+1,y); octx.lineTo(x+1,y+1); octx.stroke(); }
+      if(y===0 || !mask[(y-1)*W+x]){ octx.beginPath(); octx.moveTo(x,y); octx.lineTo(x+1,y); octx.stroke(); }
+      if(y===H-1 || !mask[(y+1)*W+x]){ octx.beginPath(); octx.moveTo(x,y+1); octx.lineTo(x+1,y+1); octx.stroke(); }
+    }
+  }
+  octx.setLineDash([]);
+}
+function drawSelectionOverlay(){
+  if(!selectionMask) return;
+  octx.fillStyle = 'rgba(91,227,192,0.14)';
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){
+      if(selectionMask[y*W+x]) octx.fillRect(x,y,1,1);
+    }
+  }
+  drawDashedMaskOutline(selectionMask, 'rgba(91,227,192,0.95)');
+}
+function drawHighlightOverlay(){
+  if(!highlightMask || !document.getElementById('showChangedCheck').checked) return;
+  octx.fillStyle = 'rgba(240,87,108,0.16)';
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){
+      if(highlightMask[y*W+x]) octx.fillRect(x,y,1,1);
+    }
+  }
+  drawDashedMaskOutline(highlightMask, 'rgba(240,87,108,0.95)');
+}
+function drawGrid(){
+  octx.clearRect(0,0,W,H);
+  drawHighlightOverlay();
+  if(selectionMask){ drawSelectionOverlay(); }
+  if(!showGrid || zoom<6) return;
+  octx.strokeStyle='rgba(255,255,255,0.14)';
+  octx.lineWidth = 1/zoom;
+  for(let x=0;x<=W;x++){octx.beginPath();octx.moveTo(x,0);octx.lineTo(x,H);octx.stroke();}
+  for(let y=0;y<=H;y++){octx.beginPath();octx.moveTo(0,y);octx.lineTo(W,y);octx.stroke();}
+}
+document.getElementById('gridToggle').onclick=function(){
+  showGrid=!showGrid; this.classList.toggle('active',showGrid); drawGrid();
+};
+document.getElementById('showChangedCheck').onchange = drawGrid;
+
+const zoomSlider = document.getElementById('zoomSlider');
+zoomSlider.oninput = ()=>{ setZoom(parseFloat(zoomSlider.value), false); };
+document.getElementById('zoomIn').onclick = ()=>setZoom(zoomExp+0.5, false);
+document.getElementById('zoomOut').onclick = ()=>setZoom(zoomExp-0.5, false);
+document.getElementById('fitBtn').onclick = fitToScreen;
+
+canvasWrap.addEventListener('wheel', e=>{
+  if(e.ctrlKey || e.metaKey){
+    e.preventDefault();
+    const rect = canvasWrap.getBoundingClientRect();
+    const mx = e.clientX - rect.left + canvasWrap.scrollLeft;
+    const my = e.clientY - rect.top + canvasWrap.scrollTop;
+    const beforeZoom = zoom;
+    zoomExp = Math.max(-8, Math.min(8, zoomExp - e.deltaY*0.01));
+    zoom = zoomFromExp(zoomExp);
+    zoomSlider.value = zoomExp;
+    applyZoom();
+    const ratio = zoom/beforeZoom;
+    canvasWrap.scrollLeft = mx*ratio - (e.clientX-rect.left);
+    canvasWrap.scrollTop = my*ratio - (e.clientY-rect.top);
+  }
+},{passive:false});
+
+document.querySelectorAll('.toolbtn').forEach(btn=>{
+  btn.onmouseenter = ()=>{ document.getElementById('toolHint').textContent = TOOL_HINTS[btn.dataset.tool] || btn.title; };
+  btn.onmouseleave = ()=>{ document.getElementById('toolHint').textContent = ''; };
+  btn.onclick = ()=>{
+    document.querySelectorAll('.toolbtn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTool = btn.dataset.tool;
+    canvasWrap.style.cursor = currentTool==='pan' ? 'grab' : 'crosshair';
+  };
+});
+const brushInput = document.getElementById('brushSize');
+brushInput.onchange = ()=>{
+  let v = parseInt(brushInput.value)||1;
+  v = Math.max(1, Math.min(100, v));
+  brushInput.value = v;
+  brushSize = v;
+};
+document.getElementById('wandTolerance').oninput = e=>{
+  document.getElementById('wandTolVal').textContent = e.target.value;
+};
+
+function canvasCoordsFromClient(clientX, clientY){
+  const rect = overlay.getBoundingClientRect();
+  const x = Math.floor((clientX-rect.left)/zoom);
+  const y = Math.floor((clientY-rect.top)/zoom);
+  return {x,y};
+}
+
+function isInsideSelection(x,y){
+  if(x<0||y<0||x>=W||y>=H) return false;
+  if(!selectionMask) return true;
+  return !!selectionMask[y*W+x];
+}
+function plot(x,y,color){
+  const half = Math.floor(brushSize/2);
+  for(let dx=-half; dx<brushSize-half; dx++){
+    for(let dy=-half; dy<brushSize-half; dy++){
+      const px=x+dx, py=y+dy;
+      if(px<0||py<0||px>=W||py>=H) continue;
+      if(!isInsideSelection(px,py)) continue;
+      if(color===null){ ctx.clearRect(px,py,1,1); }
+      else { ctx.fillStyle=color; ctx.fillRect(px,py,1,1); }
+    }
+  }
+}
+function floodFill(x,y,fillColor){
+  if(!isInsideSelection(x,y)) return;
+  const img = ctx.getImageData(0,0,W,H);
+  const data = img.data;
+  const idx=(x,y)=>(y*W+x)*4;
+  const target = data.slice(idx(x,y), idx(x,y)+4);
+  const fc = hexToRgb(fillColor);
+  if(target[0]===fc.r && target[1]===fc.g && target[2]===fc.b && target[3]===255) return;
+  const stack=[[x,y]];
+  const visited = new Uint8Array(W*H);
+  while(stack.length){
+    const [cx,cy]=stack.pop();
+    if(!isInsideSelection(cx,cy)) continue;
+    const vi=cy*W+cx;
+    if(visited[vi]) continue;
+    const i=idx(cx,cy);
+    if(data[i]!==target[0]||data[i+1]!==target[1]||data[i+2]!==target[2]||data[i+3]!==target[3]) continue;
+    visited[vi]=1;
+    data[i]=fc.r;data[i+1]=fc.g;data[i+2]=fc.b;data[i+3]=255;
+    stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
+  }
+  ctx.putImageData(img,0,0);
+}
+function drawLineBetween(x0,y0,x1,y1,color){
+  let dx=Math.abs(x1-x0),dy=Math.abs(y1-y0);
+  let sx=x0<x1?1:-1, sy=y0<y1?1:-1, err=dx-dy;
+  while(true){
+    plot(x0,y0,color);
+    if(x0===x1&&y0===y1) break;
+    const e2=2*err;
+    if(e2>-dy){err-=dy;x0+=sx;}
+    if(e2<dx){err+=dx;y0+=sy;}
+  }
+}
+
+function runWandSelect(x,y){
+  if(x<0||y<0||x>=W||y>=H) return;
+  const tol = parseFloat(document.getElementById('wandTolerance').value);
+  const contiguous = document.getElementById('wandContiguous').checked;
+  const img = ctx.getImageData(0,0,W,H);
+  const data = img.data;
+  const i0 = (y*W+x)*4;
+  const baseLab = rgbToLab(data[i0],data[i0+1],data[i0+2]);
+  const mask = new Uint8Array(W*H);
+  if(contiguous){
+    const stack=[[x,y]];
+    const visited = new Uint8Array(W*H);
+    while(stack.length){
+      const [cx,cy]=stack.pop();
+      if(cx<0||cy<0||cx>=W||cy>=H) continue;
+      const vi=cy*W+cx;
+      if(visited[vi]) continue;
+      visited[vi]=1;
+      const i=(cy*W+cx)*4;
+      if(data[i+3]<10) continue;
+      const lab = rgbToLab(data[i],data[i+1],data[i+2]);
+      if(deltaE76(lab,baseLab) > tol) continue;
+      mask[vi]=1;
+      stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
+    }
+  } else {
+    for(let yy=0; yy<H; yy++){
+      for(let xx=0; xx<W; xx++){
+        const i=(yy*W+xx)*4;
+        if(data[i+3]<10) continue;
+        const lab = rgbToLab(data[i],data[i+1],data[i+2]);
+        if(deltaE76(lab,baseLab) <= tol) mask[yy*W+xx]=1;
+      }
+    }
+  }
+  selectionMask = mask;
+  selectionBBox = computeBBoxFromMask(mask);
+  updateSelectionInfo();
+  drawGrid();
+}
+
+function pointerDown(clientX, clientY){
+  if(currentTool==='pan' || spaceHeld){
+    isPanning = true;
+    panStartX = clientX; panStartY = clientY;
+    panScrollL = canvasWrap.scrollLeft; panScrollT = canvasWrap.scrollTop;
+    canvasWrap.classList.add('panning');
+    return;
+  }
+  const {x,y} = canvasCoordsFromClient(clientX, clientY);
+  if(currentTool==='picker'){
+    if(x<0||y<0||x>=W||y>=H) return;
+    const d = ctx.getImageData(x,y,1,1).data;
+    setCurrentColor(rgbToHex(d[0],d[1],d[2]));
+    return;
+  }
+  if(currentTool==='wand'){
+    runWandSelect(x,y);
+    return;
+  }
+  if(currentTool==='magic'){
+    applyRandomPixelClean(); return;
+  }
+  if(currentTool==='fillAll'){
+    if(x<0||y<0||x>=W||y>=H) return;
+    applyGlobalReplace(x,y,currentColor.hex);
+    pushHistory(); refreshStats();
+    return;
+  }
+  isDrawing = true; lastPx = {x,y}; dragStart = {x,y};
+  if(currentTool==='pencil'){ plot(x,y,currentColor.hex); }
+  else if(currentTool==='eraser'){ plot(x,y,null); }
+  else if(currentTool==='fill'){ floodFill(x,y,currentColor.hex); pushHistory(); refreshStats(); }
+}
+function pointerMove(clientX, clientY){
+  if(isPanning){
+    canvasWrap.scrollLeft = panScrollL - (clientX-panStartX);
+    canvasWrap.scrollTop = panScrollT - (clientY-panStartY);
+    return;
+  }
+  if(!isDrawing) return;
+  const {x,y} = canvasCoordsFromClient(clientX, clientY);
+  if(currentTool==='pencil'){ drawLineBetween(lastPx.x,lastPx.y,x,y,currentColor.hex); lastPx={x,y}; }
+  else if(currentTool==='eraser'){ drawLineBetween(lastPx.x,lastPx.y,x,y,null); lastPx={x,y}; }
+  else if(currentTool==='line'||currentTool==='rect'||currentTool==='select'){
+    octx.clearRect(0,0,W,H); drawGrid();
+    octx.strokeStyle = currentTool==='select' ? 'rgba(91,227,192,0.9)' : currentColor.hex;
+    octx.lineWidth = 1/zoom;
+    if(currentTool==='line'){ octx.beginPath();octx.moveTo(dragStart.x+0.5,dragStart.y+0.5);octx.lineTo(x+0.5,y+0.5);octx.stroke(); }
+    else { octx.strokeRect(Math.min(dragStart.x,x),Math.min(dragStart.y,y),Math.abs(x-dragStart.x)+1,Math.abs(y-dragStart.y)+1); }
+  }
+}
+function pointerUp(clientX, clientY){
+  if(isPanning){ isPanning=false; canvasWrap.classList.remove('panning'); return; }
+  if(!isDrawing) return;
+  isDrawing=false;
+  const {x,y} = canvasCoordsFromClient(clientX, clientY);
+  if(currentTool==='line'){ drawLineBetween(dragStart.x,dragStart.y,x,y,currentColor.hex); octx.clearRect(0,0,W,H); drawGrid(); pushHistory(); refreshStats(); }
+  else if(currentTool==='rect'){
+    const x0=Math.min(dragStart.x,x),y0=Math.min(dragStart.y,y),x1=Math.max(dragStart.x,x),y1=Math.max(dragStart.y,y);
+    for(let cx=x0;cx<=x1;cx++){plot(cx,y0,currentColor.hex);plot(cx,y1,currentColor.hex);}
+    for(let cy=y0;cy<=y1;cy++){plot(x0,cy,currentColor.hex);plot(x1,cy,currentColor.hex);}
+    octx.clearRect(0,0,W,H); drawGrid();
+    pushHistory(); refreshStats();
+  }
+  else if(currentTool==='select'){
+    const x0=Math.max(0,Math.min(dragStart.x,x)), y0=Math.max(0,Math.min(dragStart.y,y));
+    const x1=Math.min(W-1,Math.max(dragStart.x,x)), y1=Math.min(H-1,Math.max(dragStart.y,y));
+    const mask = new Uint8Array(W*H);
+    for(let yy=y0; yy<=y1; yy++) for(let xx=x0; xx<=x1; xx++) mask[yy*W+xx]=1;
+    selectionMask = mask;
+    selectionBBox = {x0,y0,x1,y1};
+    updateSelectionInfo();
+    octx.clearRect(0,0,W,H); drawGrid();
+  }
+  else if(currentTool==='pencil'||currentTool==='eraser'){ pushHistory(); refreshStats(); }
+}
+
+overlay.addEventListener('mousedown', e=>{ if(e.button!==0 && e.button!==1) return; if(e.button===1) e.preventDefault(); pointerDown(e.clientX,e.clientY); });
+window.addEventListener('mousemove', e=>pointerMove(e.clientX,e.clientY));
+window.addEventListener('mouseup', e=>pointerUp(e.clientX,e.clientY));
+
+let touchMode = null;
+let pinchStartDist = 0;
+let pinchStartExp = 0;
+overlay.addEventListener('touchstart', e=>{
+  if(e.touches.length===1){
+    touchMode='draw';
+    pointerDown(e.touches[0].clientX, e.touches[0].clientY);
+  } else if(e.touches.length===2){
+    touchMode='pinch';
+    isDrawing=false;
+    const t0=e.touches[0], t1=e.touches[1];
+    pinchStartDist = Math.hypot(t1.clientX-t0.clientX, t1.clientY-t0.clientY);
+    pinchStartExp = zoomExp;
+  }
+  e.preventDefault();
+},{passive:false});
+overlay.addEventListener('touchmove', e=>{
+  if(touchMode==='draw' && e.touches.length===1){
+    pointerMove(e.touches[0].clientX, e.touches[0].clientY);
+  } else if(touchMode==='pinch' && e.touches.length===2){
+    const t0=e.touches[0], t1=e.touches[1];
+    const dist = Math.hypot(t1.clientX-t0.clientX, t1.clientY-t0.clientY);
+    const factor = dist/pinchStartDist;
+    setZoom(pinchStartExp + Math.log(factor)/Math.log(1.35), false);
+  }
+  e.preventDefault();
+},{passive:false});
+overlay.addEventListener('touchend', e=>{
+  if(touchMode==='draw'){
+    const t = e.changedTouches[0];
+    pointerUp(t.clientX, t.clientY);
+  }
+  touchMode = null;
+},{passive:false});
+
+canvasWrap.addEventListener('mousedown', e=>{
+  if(e.target===canvasWrap || e.target===pad){
+    if(currentTool==='pan' || spaceHeld){
+      isPanning = true;
+      panStartX = e.clientX; panStartY = e.clientY;
+      panScrollL = canvasWrap.scrollLeft; panScrollT = canvasWrap.scrollTop;
+      canvasWrap.classList.add('panning');
+    }
+  }
+});
+
+function setCurrentColor(hex){
+  const rgb = hexToRgb(hex);
+  currentColor = {...rgb, hex: hex.toUpperCase()};
+  document.getElementById('currentColorPreview').style.background = currentColor.hex;
+  document.getElementById('currentHex').textContent = currentColor.hex;
+  document.getElementById('currentRgb').textContent = 'rgb('+rgb.r+','+rgb.g+','+rgb.b+')';
+  document.getElementById('hexInput').value = currentColor.hex;
+  renderPalette();
+}
+document.getElementById('hexInput').addEventListener('change', e=>{
+  let v=e.target.value.trim();
+  if(!v.startsWith('#')) v='#'+v;
+  if(/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(v)) setCurrentColor(v);
+});
+document.getElementById('addToPaletteBtn').onclick = ()=>addPaletteColor(currentColor.hex);
+
+const PALETTE_KEY = 'pixelforge_palette_v1';
+function savePaletteToStorage(){
+  try{ localStorage.setItem(PALETTE_KEY, JSON.stringify(palette.map(p=>p.hex))); }catch(err){}
+}
+function loadPaletteFromStorage(){
+  try{
+    const raw = localStorage.getItem(PALETTE_KEY);
+    if(!raw) return false;
+    const hexes = JSON.parse(raw);
+    if(!Array.isArray(hexes) || hexes.length===0) return false;
+    palette = hexes.map(hex=>({hex:hex.toUpperCase(), ...hexToRgb(hex), keep:true}));
+    return true;
+  }catch(err){ return false; }
+}
+
+function addPaletteColor(hex){
+  hex = hex.toUpperCase();
+  if(palette.find(p=>p.hex===hex)) return;
+  const rgb = hexToRgb(hex);
+  palette.push({hex,...rgb,keep:true});
+  renderPalette();
+  savePaletteToStorage();
+}
+function renderPalette(){
+  const grid = document.getElementById('paletteGrid');
+  grid.innerHTML='';
+  palette.forEach((p,i)=>{
+    if(p.keep===undefined) p.keep=true;
+    const sw = document.createElement('div');
+    sw.className='swatch'+(currentColor.hex===p.hex?' sel':'')+(p.keep?'':' excluded');
+    sw.style.background=p.hex;
+    sw.title=p.hex;
+    sw.onclick=()=>setCurrentColor(p.hex);
+    const keep = document.createElement('div');
+    keep.className='keep'; keep.textContent = p.keep? '\u2713':'';
+    keep.title = 'Toggle keep for color reduction';
+    keep.onclick=(ev)=>{ev.stopPropagation(); p.keep=!p.keep; renderPalette();};
+    const del = document.createElement('div');
+    del.className='del'; del.textContent='x';
+    del.onclick=(ev)=>{ev.stopPropagation();palette.splice(i,1);renderPalette();savePaletteToStorage();};
+    sw.appendChild(keep);
+    sw.appendChild(del);
+    grid.appendChild(sw);
+  });
+  document.getElementById('paletteCount').textContent = palette.length+' colors';
+}
+document.getElementById('sortPaletteBtn').onclick = ()=>{
+  palette.sort((a,b)=>{
+    const la=rgbToLab(a.r,a.g,a.b), lb=rgbToLab(b.r,b.g,b.b);
+    return la.L-lb.L;
+  });
+  renderPalette();
+  savePaletteToStorage();
+};
+document.getElementById('clearPaletteBtn').onclick = ()=>{palette=[];renderPalette();savePaletteToStorage();};
+document.getElementById('keepAllBtn').onclick = ()=>{ palette.forEach(p=>p.keep=true); renderPalette(); };
+document.getElementById('keepNoneBtn').onclick = ()=>{ palette.forEach(p=>p.keep=false); renderPalette(); };
+
+document.getElementById('extractBtn').onclick = ()=>{
+  const n = parseInt(document.getElementById('extractCount').value)||8;
+  const colors = extractDominantColors(n);
+  palette = colors.map(c=>({hex:rgbToHex(c[0],c[1],c[2]), r:c[0],g:c[1],b:c[2],keep:true}));
+  renderPalette();
+  savePaletteToStorage();
+};
+function extractDominantColors(n){
+  const img = ctx.getImageData(0,0,W,H).data;
+  const counts = new Map();
+  for(let i=0;i<img.length;i+=4){
+    if(img[i+3]<10) continue;
+    const key = (img[i]>>3)+','+(img[i+1]>>3)+','+(img[i+2]>>3);
+    counts.set(key,(counts.get(key)||0)+1);
+  }
+  const sorted = [...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,n);
+  return sorted.map(([k])=>k.split(',').map(v=>parseInt(v)<<3));
+}
+
+document.getElementById('exportJsonBtn').onclick = ()=>{
+  const blob = new Blob([JSON.stringify({name:'Mapixel Palette',colors:palette.map(p=>p.hex)},null,2)],{type:'application/json'});
+  downloadBlob(blob,'palette.json');
+};
+document.getElementById('importJsonBtn').onclick = ()=>document.getElementById('paletteFileInput').click();
+document.getElementById('paletteFileInput').onchange = e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      const colors = Array.isArray(data)?data:data.colors;
+      palette = colors.map(hex=>({hex:hex.toUpperCase(),...hexToRgb(hex),keep:true}));
+      renderPalette();
+      savePaletteToStorage();
+    }catch(err){alert('Invalid JSON palette file');}
+  };
+  reader.readAsText(f);
+};
+document.getElementById('exportGplBtn').onclick = ()=>{
+  let out = 'GIMP Palette\nName: Mapixel\nColumns: 8\n#\n';
+  palette.forEach(p=>{ out += p.r+' '+p.g+' '+p.b+'\t'+p.hex+'\n'; });
+  downloadBlob(new Blob([out],{type:'text/plain'}),'palette.gpl');
+};
+document.getElementById('importPngBtn').onclick = ()=>document.getElementById('palettePngInput').click();
+document.getElementById('palettePngInput').onchange = e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const img = new Image();
+  img.onload = ()=>{
+    const c=document.createElement('canvas'); c.width=img.width;c.height=img.height;
+    const cx=c.getContext('2d'); cx.drawImage(img,0,0);
+    const data = cx.getImageData(0,0,img.width,img.height).data;
+    const seen=new Set();
+    palette=[];
+    for(let i=0;i<data.length;i+=4){
+      if(data[i+3]<10) continue;
+      const hex=rgbToHex(data[i],data[i+1],data[i+2]);
+      if(!seen.has(hex)){seen.add(hex);palette.push({hex,r:data[i],g:data[i+1],b:data[i+2],keep:true});}
+    }
+    renderPalette();
+    savePaletteToStorage();
+  };
+  img.src = URL.createObjectURL(f);
+};
+function downloadBlob(blob,filename){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=filename; a.click();
+}
+
+/* ---------- Palette presets from a local "Palettes" folder ---------- */
+let presetFolderFiles = []; // {name, file}
+const presetArrowBtn = document.getElementById('presetArrowBtn');
+const presetMenu = document.getElementById('presetMenu');
+const presetList = document.getElementById('presetList');
+const presetFolderInput = document.getElementById('presetFolderInput');
+
+presetArrowBtn.onclick = (e)=>{
+  e.stopPropagation();
+  presetMenu.classList.toggle('open');
+};
+document.addEventListener('click', (e)=>{
+  if(!presetMenu.contains(e.target) && e.target!==presetArrowBtn && !presetArrowBtn.contains(e.target)){
+    presetMenu.classList.remove('open');
+  }
+});
+document.getElementById('presetLoadFolderBtn').onclick = ()=>presetFolderInput.click();
+presetFolderInput.onchange = (e)=>{
+  const files = [...e.target.files].filter(f=>/\.png$/i.test(f.name));
+  presetFolderFiles = files.map(f=>({name:f.name.replace(/\.png$/i,''), file:f}));
+  renderPresetList();
+};
+
+function renderPresetList(){
+  presetList.innerHTML = '';
+  if(presetFolderFiles.length===0){
+    const empty = document.createElement('div');
+    empty.className = 'presetEmpty';
+    empty.textContent = 'No PNG palettes loaded yet. Pick your "Palettes" folder below.';
+    presetList.appendChild(empty);
+    return;
+  }
+  presetFolderFiles.forEach(entry=>{
+    const item = document.createElement('div');
+    item.className = 'presetItem';
+    item.title = 'Load "'+entry.name+'" as the active palette';
+    const swatches = document.createElement('div');
+    swatches.className = 'presetSwatches';
+    item.appendChild(swatches);
+    const name = document.createElement('div');
+    name.className = 'presetName';
+    name.textContent = entry.name;
+    item.appendChild(name);
+    item.onclick = ()=>loadPresetFromPng(entry);
+    presetList.appendChild(item);
+
+    // small live preview of the dominant colors in this PNG
+    const img = new Image();
+    img.onload = ()=>{
+      const c=document.createElement('canvas'); c.width=img.width;c.height=img.height;
+      const cx2=c.getContext('2d'); cx2.drawImage(img,0,0);
+      const data = cx2.getImageData(0,0,img.width,img.height).data;
+      const seen=[];
+      for(let i=0;i<data.length && seen.length<5;i+=4){
+        if(data[i+3]<10) continue;
+        const hex=rgbToHex(data[i],data[i+1],data[i+2]);
+        if(!seen.includes(hex)) seen.push(hex);
+      }
+      swatches.innerHTML='';
+      seen.forEach(hex=>{ const s=document.createElement('span'); s.style.background=hex; swatches.appendChild(s); });
+    };
+    img.src = URL.createObjectURL(entry.file);
+  });
+}
+function loadPresetFromPng(entry){
+  const img = new Image();
+  img.onload = ()=>{
+    const c=document.createElement('canvas'); c.width=img.width;c.height=img.height;
+    const cx2=c.getContext('2d'); cx2.drawImage(img,0,0);
+    const data = cx2.getImageData(0,0,img.width,img.height).data;
+    const seen=new Set();
+    const newPalette=[];
+    for(let i=0;i<data.length;i+=4){
+      if(data[i+3]<10) continue;
+      const hex=rgbToHex(data[i],data[i+1],data[i+2]);
+      if(!seen.has(hex)){seen.add(hex);newPalette.push({hex,r:data[i],g:data[i+1],b:data[i+2],keep:true});}
+    }
+    palette = newPalette;
+    renderPalette();
+    savePaletteToStorage();
+    presetMenu.classList.remove('open');
+  };
+  img.src = URL.createObjectURL(entry.file);
+}
+/* ---------------------------------------------------------------------- */
+
+const fileInput = document.getElementById('fileInput');
+document.getElementById('uploadBtn').onclick = ()=>fileInput.click();
+fileInput.onchange = e=>{ if(e.target.files[0]) loadImageFile(e.target.files[0]); };
+canvasWrap.addEventListener('dragover', e=>{e.preventDefault();});
+canvasWrap.addEventListener('drop', e=>{
+  e.preventDefault();
+  if(e.dataTransfer.files[0]) loadImageFile(e.dataTransfer.files[0]);
+});
+function loadImageFile(file){
+  const img = new Image();
+  img.onload = ()=>{
+    setCanvasSize(img.width, img.height);
+    ctx.clearRect(0,0,W,H);
+    ctx.drawImage(img,0,0);
+    originalImageData = ctx.getImageData(0,0,W,H);
+    dropHint.classList.add('hidden');
+    history=[]; historyIndex=-1; pushHistory();
+    fitToScreen();
+    refreshStats(true);
+    runDownscaleCheck();
+    document.getElementById('customW').value = W;
+    document.getElementById('customH').value = H;
+  };
+  img.src = URL.createObjectURL(file);
+}
+document.getElementById('newCanvasBtn').onclick = ()=>{
+  const w = parseInt(prompt('Width (px):','32'))||32;
+  const h = parseInt(prompt('Height (px):','32'))||32;
+  setCanvasSize(w,h);
+  ctx.clearRect(0,0,w,h);
+  originalImageData = ctx.getImageData(0,0,w,h);
+  dropHint.classList.add('hidden');
+  history=[]; historyIndex=-1; pushHistory();
+  fitToScreen();
+  refreshStats(true);
+};
+
+document.getElementById('applyMappingBtn').onclick = applyPaletteMapping;
+document.getElementById('ditherAmount').oninput = e=>{
+  document.getElementById('ditherAmountVal').textContent = e.target.value+'%';
+};
+document.getElementById('clearSelectionBtn').onclick = ()=>{
+  selectionMask = null; selectionBBox = null;
+  updateSelectionInfo();
+  drawGrid();
+};
+function updateSelectionInfo(){
+  if(!selectionMask || !selectionBBox){
+    document.getElementById('selectionInfo').textContent = 'No selection';
+    return;
+  }
+  let count=0;
+  for(let i=0;i<selectionMask.length;i++) if(selectionMask[i]) count++;
+  document.getElementById('selectionInfo').textContent = count+' px selected';
+}
+
+function getSelectedArea(){
+  if(!selectionBBox) return {x0:0,y0:0,x1:W-1,y1:H-1};
+  return selectionBBox;
+}
+
+function nearestPaletteColor(r,g,b,palLab,method){
+  let bestDist = Infinity, bestColor = palLab[0];
+  if(method==='lab'){
+    const lab = rgbToLab(r,g,b);
+    for(const p of palLab){
+      const d = deltaE76(lab,p.lab);
+      if(d<bestDist){bestDist=d;bestColor=p;}
+    }
+  } else {
+    for(const p of palLab){
+      const d = rgbDist(r,g,b,p.r,p.g,p.b);
+      if(d<bestDist){bestDist=d;bestColor=p;}
+    }
+  }
+  return bestColor;
+}
+
+function applyPaletteMapping(){
+  if(palette.length===0){ alert('Add colors to the palette first.'); return; }
+  const method = document.getElementById('mapMethod').value;
+  const useDither = document.getElementById('autoDitherCheck').checked;
+  const amt = parseInt(document.getElementById('ditherAmount').value)/100;
+  const area = getSelectedArea();
+  const palLab = palette.map(p=>({...p, lab:rgbToLab(p.r,p.g,p.b)}));
+  const img = ctx.getImageData(0,0,W,H);
+  const data = img.data;
+
+  const flat = new Uint8ClampedArray(data);
+  for(let y=area.y0;y<=area.y1;y++){
+    for(let x=area.x0;x<=area.x1;x++){
+      if(!isInsideSelection(x,y)) continue;
+      const i=(y*W+x)*4;
+      if(data[i+3]<10) continue;
+      const best = nearestPaletteColor(data[i],data[i+1],data[i+2],palLab,method);
+      flat[i]=best.r; flat[i+1]=best.g; flat[i+2]=best.b;
+    }
+  }
+
+  if(useDither && amt>0){
+    const dithered = new Uint8ClampedArray(data);
+    serpentineDitherInto(dithered, area, palLab, method);
+    for(let y=area.y0;y<=area.y1;y++){
+      for(let x=area.x0;x<=area.x1;x++){
+        if(!isInsideSelection(x,y)) continue;
+        const i=(y*W+x)*4;
+        if(data[i+3]<10) continue;
+        data[i]  = Math.round(flat[i]*(1-amt)   + dithered[i]*amt);
+        data[i+1]= Math.round(flat[i+1]*(1-amt) + dithered[i+1]*amt);
+        data[i+2]= Math.round(flat[i+2]*(1-amt) + dithered[i+2]*amt);
+      }
+    }
+  } else {
+    for(let y=area.y0;y<=area.y1;y++){
+      for(let x=area.x0;x<=area.x1;x++){
+        if(!isInsideSelection(x,y)) continue;
+        const i=(y*W+x)*4;
+        data[i]=flat[i]; data[i+1]=flat[i+1]; data[i+2]=flat[i+2];
+      }
+    }
+  }
+  ctx.putImageData(img,0,0);
+  pushHistory();
+  refreshStats();
+}
+
+function serpentineDitherInto(dataArr, area, palLab, method){
+  const buf = new Float32Array(W*H*3);
+  for(let y=area.y0;y<=area.y1;y++){
+    for(let x=area.x0;x<=area.x1;x++){
+      const i=(y*W+x)*4;
+      buf[(y*W+x)*3]=dataArr[i]; buf[(y*W+x)*3+1]=dataArr[i+1]; buf[(y*W+x)*3+2]=dataArr[i+2];
+    }
+  }
+  for(let y=area.y0;y<=area.y1;y++){
+    const leftToRight = (y-area.y0) % 2 === 0;
+    const xStart = leftToRight ? area.x0 : area.x1;
+    const xEnd = leftToRight ? area.x1+1 : area.x0-1;
+    const xStep = leftToRight ? 1 : -1;
+    for(let x=xStart; x!==xEnd; x+=xStep){
+      if(!isInsideSelection(x,y)){ continue; }
+      const i=(y*W+x)*4; if(dataArr[i+3]<10) continue;
+      const j=(y*W+x)*3;
+      const r=Math.max(0,Math.min(255,buf[j])), g=Math.max(0,Math.min(255,buf[j+1])), b=Math.max(0,Math.min(255,buf[j+2]));
+      const c = nearestPaletteColor(r,g,b,palLab,method);
+      const er=r-c.r, eg=g-c.g, eb=b-c.b;
+      dataArr[i]=c.r; dataArr[i+1]=c.g; dataArr[i+2]=c.b;
+      const xf = x+xStep, xb = x-xStep;
+      if(xf>=area.x0 && xf<=area.x1){ const nj=(y*W+xf)*3; buf[nj]+=er*7/16; buf[nj+1]+=eg*7/16; buf[nj+2]+=eb*7/16; }
+      if(xb>=area.x0 && xb<=area.x1 && y+1<=area.y1){ const nj=((y+1)*W+xb)*3; buf[nj]+=er*3/16; buf[nj+1]+=eg*3/16; buf[nj+2]+=eb*3/16; }
+      if(y+1<=area.y1){ const nj=((y+1)*W+x)*3; buf[nj]+=er*5/16; buf[nj+1]+=eg*5/16; buf[nj+2]+=eb*5/16; }
+      if(xf>=area.x0 && xf<=area.x1 && y+1<=area.y1){ const nj=((y+1)*W+xf)*3; buf[nj]+=er*1/16; buf[nj+1]+=eg*1/16; buf[nj+2]+=eb*1/16; }
+    }
+  }
+}
+
+document.getElementById('reduceToKeptBtn').onclick = ()=>{
+  const kept = palette.filter(p=>p.keep);
+  if(kept.length===0){ alert('Keep at least one color.'); return; }
+  const keptLab = kept.map(p=>({...p, lab:rgbToLab(p.r,p.g,p.b)}));
+  const area = getSelectedArea();
+  const img = ctx.getImageData(0,0,W,H);
+  const data = img.data;
+  const changed = new Uint8Array(W*H);
+  for(let y=area.y0;y<=area.y1;y++){
+    for(let x=area.x0;x<=area.x1;x++){
+      if(!isInsideSelection(x,y)) continue;
+      const i=(y*W+x)*4;
+      if(data[i+3]<10) continue;
+      const best = nearestPaletteColor(data[i],data[i+1],data[i+2],keptLab,'lab');
+      if(best.r!==data[i] || best.g!==data[i+1] || best.b!==data[i+2]){
+        changed[y*W+x]=1;
+      }
+      data[i]=best.r; data[i+1]=best.g; data[i+2]=best.b;
+    }
+  }
+  ctx.putImageData(img,0,0);
+  highlightMask = changed;
+  pushHistory();
+  refreshStats();
+  drawGrid();
+};
+
+document.getElementById('similarStrength').oninput = e=>{
+  document.getElementById('similarStrengthVal').textContent = e.target.value;
+};
+document.getElementById('similarApplyBtn').onclick = ()=>{
+  const colorA = hexToRgb(document.getElementById('similarColorA').value);
+  const colorB = hexToRgb(document.getElementById('similarColorB').value);
+  const target = hexToRgb(document.getElementById('similarTarget').value);
+  const threshold = parseFloat(document.getElementById('similarStrength').value);
+  const labA = rgbToLab(colorA.r,colorA.g,colorA.b);
+  const labB = rgbToLab(colorB.r,colorB.g,colorB.b);
+  const area = getSelectedArea();
+  const img = ctx.getImageData(0,0,W,H);
+  const data = img.data;
+  const abx=labB.L-labA.L, aby=labB.a-labA.a, abz=labB.b-labA.b;
+  const ablen2 = (abx*abx+aby*aby+abz*abz) || 1;
+  for(let y=area.y0;y<=area.y1;y++){
+    for(let x=area.x0;x<=area.x1;x++){
+      if(!isInsideSelection(x,y)) continue;
+      const i=(y*W+x)*4;
+      if(data[i+3]<10) continue;
+      const lab = rgbToLab(data[i],data[i+1],data[i+2]);
+      const apx=lab.L-labA.L, apy=lab.a-labA.a, apz=lab.b-labA.b;
+      let t = (apx*abx+apy*aby+apz*abz)/ablen2;
+      t = Math.max(0, Math.min(1, t));
+      const projL = labA.L+abx*t, projA=labA.a+aby*t, projB=labA.b+abz*t;
+      const dist = Math.sqrt((lab.L-projL)*(lab.L-projL)+(lab.a-projA)*(lab.a-projA)+(lab.b-projB)*(lab.b-projB));
+      if(dist <= threshold){
+        data[i]=target.r; data[i+1]=target.g; data[i+2]=target.b;
+      }
+    }
+  }
+  ctx.putImageData(img,0,0);
+  pushHistory();
+  refreshStats();
+};
+
+document.getElementById('aaRemoveBtn').onclick = ()=>{
+  const area = getSelectedArea();
+  const img = ctx.getImageData(0,0,W,H);
+  const data = img.data;
+  const out = new Uint8ClampedArray(data);
+  for(let y=area.y0;y<=area.y1;y++){
+    for(let x=area.x0;x<=area.x1;x++){
+      if(!isInsideSelection(x,y)) continue;
+      const i=(y*W+x)*4;
+      const a = data[i+3];
+      if(a>10 && a<250){
+        let found=null;
+        const offsets=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+        for(const off of offsets){
+          const nx=x+off[0], ny=y+off[1];
+          if(nx<0||ny<0||nx>=W||ny>=H) continue;
+          if(nx<area.x0||ny<area.y0||nx>area.x1||ny>area.y1) continue;
+          const ni=(ny*W+nx)*4;
+          if(data[ni+3]>=250){found=ni;break;}
+        }
+        if(found!==null){
+          out[i]=data[found]; out[i+1]=data[found+1]; out[i+2]=data[found+2]; out[i+3]=255;
+        } else if(a<128){
+          out[i+3]=0;
+        } else {
+          out[i+3]=255;
+        }
+      }
+    }
+  }
+  ctx.putImageData(new ImageData(out,W,H),0,0);
+  pushHistory();
+  refreshStats();
+};
+
+document.getElementById('ditherBayer').onclick = ()=>applyDitherManual('bayer');
+document.getElementById('ditherFS').onclick = ()=>applyDitherManual('fs');
+const bayer4 = [[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+function applyDitherManual(mode){
+  if(palette.length<2){ alert('Dithering needs at least 2 palette colors.'); return; }
+  const area = getSelectedArea();
+  const img = ctx.getImageData(0,0,W,H);
+  const data = img.data;
+  const palLab = palette.map(p=>({...p, lab:rgbToLab(p.r,p.g,p.b)}));
+  if(mode==='bayer'){
+    for(let y=area.y0;y<=area.y1;y++)for(let x=area.x0;x<=area.x1;x++){
+      if(!isInsideSelection(x,y)) continue;
+      const i=(y*W+x)*4;
+      if(data[i+3]<10) continue;
+      const thresh = (bayer4[y%4][x%4]/16 - 0.5) * 40;
+      const r=Math.min(255,Math.max(0,data[i]+thresh));
+      const g=Math.min(255,Math.max(0,data[i+1]+thresh));
+      const b=Math.min(255,Math.max(0,data[i+2]+thresh));
+      const c = nearestPaletteColor(r,g,b,palLab,'lab');
+      data[i]=c.r;data[i+1]=c.g;data[i+2]=c.b;
+    }
+    ctx.putImageData(img,0,0);
+  } else {
+    serpentineDitherInto(data, area, palLab, 'lab');
+    ctx.putImageData(img,0,0);
+  }
+  pushHistory();
+  refreshStats();
+}
+document.getElementById('ditherRemoveBtn').onclick = ()=>{
+  const area = getSelectedArea();
+  const img = ctx.getImageData(0,0,W,H);
+  const data = img.data;
+  const out = new Uint8ClampedArray(data);
+  for(let y=area.y0;y<=area.y1;y++)for(let x=area.x0;x<=area.x1;x++){
+    if(!isInsideSelection(x,y)) continue;
+    const i=(y*W+x)*4;
+    if(data[i+3]<10) continue;
+    let rs=[],gs=[],bs=[];
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      const nx=x+dx,ny=y+dy;
+      if(nx<area.x0||ny<area.y0||nx>area.x1||ny>area.y1) continue;
+      if(nx<0||ny<0||nx>=W||ny>=H) continue;
+      const ni=(ny*W+nx)*4;
+      if(data[ni+3]<10) continue;
+      rs.push(data[ni]);gs.push(data[ni+1]);bs.push(data[ni+2]);
+    }
+    if(rs.length===0) continue;
+    rs.sort((a,b)=>a-b);gs.sort((a,b)=>a-b);bs.sort((a,b)=>a-b);
+    const mid=Math.floor(rs.length/2);
+    out[i]=rs[mid];out[i+1]=gs[mid];out[i+2]=bs[mid];
+  }
+  ctx.putImageData(new ImageData(out,W,H),0,0);
+  pushHistory();
+  refreshStats();
+};
+
+function generalizedDominantScale(srcData, srcW, srcH, dstW, dstH){
+  const out = new Uint8ClampedArray(dstW*dstH*4);
+  for(let by=0; by<dstH; by++){
+    const sy0 = Math.floor(by*srcH/dstH);
+    const sy1 = Math.max(sy0+1, Math.floor((by+1)*srcH/dstH));
+    for(let bx=0; bx<dstW; bx++){
+      const sx0 = Math.floor(bx*srcW/dstW);
+      const sx1 = Math.max(sx0+1, Math.floor((bx+1)*srcW/dstW));
+      const counts = new Map();
+      for(let sy=sy0; sy<sy1 && sy<srcH; sy++){
+        for(let sx=sx0; sx<sx1 && sx<srcW; sx++){
+          const si=(sy*srcW+sx)*4;
+          const key = srcData[si]+','+srcData[si+1]+','+srcData[si+2]+','+srcData[si+3];
+          counts.set(key,(counts.get(key)||0)+1);
+        }
+      }
+      let bestKey=null,bestCount=-1;
+      for(const [k,c] of counts){ if(c>bestCount){bestCount=c;bestKey=k;} }
+      if(bestKey===null) bestKey='0,0,0,0';
+      const parts = bestKey.split(',').map(Number);
+      const oi=(by*dstW+bx)*4;
+      out[oi]=parts[0]; out[oi+1]=parts[1]; out[oi+2]=parts[2]; out[oi+3]=parts[3];
+    }
+  }
+  return out;
+}
+document.querySelectorAll('[data-scale]').forEach(btn=>{
+  btn.onclick = ()=>{
+    const scale = parseFloat(btn.dataset.scale);
+    const dstW = Math.max(1, Math.round(W*scale));
+    const dstH = Math.max(1, Math.round(H*scale));
+    if(scale >= 1){
+      const tmp=document.createElement('canvas'); tmp.width=W;tmp.height=H;
+      tmp.getContext('2d').drawImage(mainCanvas,0,0,W,H);
+      setCanvasSize(dstW,dstH);
+      ctx.imageSmoothingEnabled=false;
+      ctx.clearRect(0,0,dstW,dstH);
+      ctx.drawImage(tmp,0,0,W===dstW?W:tmp.width,H===dstH?H:tmp.height,0,0,dstW,dstH);
+    } else {
+      const srcData = ctx.getImageData(0,0,W,H).data;
+      const srcW=W, srcH=H;
+      const out = generalizedDominantScale(srcData, srcW, srcH, dstW, dstH);
+      setCanvasSize(dstW, dstH);
+      ctx.putImageData(new ImageData(out, dstW, dstH), 0, 0);
+    }
+    pushHistory();
+    fitToScreen();
+    refreshStats();
+    runDownscaleCheck();
+    document.getElementById('customW').value = W;
+    document.getElementById('customH').value = H;
+  };
+});
+document.getElementById('customResizeBtn').onclick = ()=>{
+  const dstW = Math.max(1, parseInt(document.getElementById('customW').value)||W);
+  const dstH = Math.max(1, parseInt(document.getElementById('customH').value)||H);
+  const preserve = document.getElementById('preserveDetailCheck').checked;
+  const srcData = ctx.getImageData(0,0,W,H).data;
+  const srcW=W, srcH=H;
+  let out;
+  if(preserve){
+    out = generalizedDominantScale(srcData, srcW, srcH, dstW, dstH);
+  } else {
+    const tmp=document.createElement('canvas'); tmp.width=srcW; tmp.height=srcH;
+    tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(srcData),srcW,srcH),0,0);
+    const outCanvas=document.createElement('canvas'); outCanvas.width=dstW; outCanvas.height=dstH;
+    const octx2=outCanvas.getContext('2d'); octx2.imageSmoothingEnabled=false;
+    octx2.drawImage(tmp,0,0,srcW,srcH,0,0,dstW,dstH);
+    out = octx2.getImageData(0,0,dstW,dstH).data;
+  }
+  setCanvasSize(dstW,dstH);
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(out),dstW,dstH),0,0);
+  pushHistory();
+  fitToScreen();
+  refreshStats();
+  runDownscaleCheck();
+};
+function getBestDownscaleFactor(){
+  const factors=[8,4,2];
+  for(const factor of factors){
+    if(W%factor===0 && H%factor===0) return factor;
+  }
+  return 0;
+}
+function canDownscaleWithoutLoss(factor){
+  const img = ctx.getImageData(0,0,W,H).data;
+  for(let by=0; by<H; by+=factor){
+    for(let bx=0; bx<W; bx+=factor){
+      const idx=(by*W+bx)*4;
+      const r0=img[idx], g0=img[idx+1], b0=img[idx+2], a0=img[idx+3];
+      for(let y=by; y<by+factor; y++){
+        for(let x=bx; x<bx+factor; x++){
+          const i=(y*W+x)*4;
+          if(img[i]!==r0 || img[i+1]!==g0 || img[i+2]!==b0 || img[i+3]!==a0) return {ok:false, x:bx, y:by};
+        }
+      }
+    }
+  }
+  return {ok:true};
+}
+function runDownscaleCheck(){
+  const factor = getBestDownscaleFactor();
+  if(!factor){
+    document.getElementById('downscaleHint').textContent = 'No integer factor (2/4/8) found for a lossless downscale.';
+    return;
+  }
+  const result = canDownscaleWithoutLoss(factor);
+  document.getElementById('downscaleHint').textContent = result.ok ? ('1:'+factor+' downscale is lossless.') : ('No lossless 1:'+factor+' downscale (block at '+result.x+','+result.y+' differs).');
+}
+document.getElementById('checkDownscaleBtn').onclick = runDownscaleCheck;
+
+function applyGlobalReplace(x,y,fillColor){
+  const img = ctx.getImageData(0,0,W,H);
+  const data = img.data;
+  const target = ctx.getImageData(x,y,1,1).data;
+  const fc = hexToRgb(fillColor);
+  const area = getSelectedArea();
+  for(let yy=area.y0; yy<=area.y1; yy++){
+    for(let xx=area.x0; xx<=area.x1; xx++){
+      if(!isInsideSelection(xx,yy)) continue;
+      const i=(yy*W+xx)*4;
+      if(data[i]===target[0] && data[i+1]===target[1] && data[i+2]===target[2] && data[i+3]===target[3]){
+        data[i]=fc.r; data[i+1]=fc.g; data[i+2]=fc.b; data[i+3]=255;
+      }
+    }
+  }
+  ctx.putImageData(img,0,0);
+}
+function applyRandomPixelClean(){
+  const img = ctx.getImageData(0,0,W,H);
+  const data = img.data;
+  const area = getSelectedArea();
+  const out = new Uint8ClampedArray(data);
+  for(let y=area.y0; y<=area.y1; y++){
+    for(let x=area.x0; x<=area.x1; x++){
+      if(!isInsideSelection(x,y)) continue;
+      const i=(y*W+x)*4;
+      if(data[i+3]<10) continue;
+      const colors = new Map();
+      let total = 0;
+      for(let dy=-1; dy<=1; dy++){
+        for(let dx=-1; dx<=1; dx++){
+          if(dx===0&&dy===0) continue;
+          const nx=x+dx, ny=y+dy;
+          if(nx<area.x0||ny<area.y0||nx>area.x1||ny>area.y1) continue;
+          const ni=(ny*W+nx)*4;
+          if(data[ni+3]<10) continue;
+          const key = data[ni]+','+data[ni+1]+','+data[ni+2];
+          colors.set(key, (colors.get(key)||0)+1);
+          total++;
+        }
+      }
+      if(total < 4) continue;
+      let bestCount=0, bestColor=null;
+      for(const [key,count] of colors){
+        if(count>bestCount){ bestCount=count; bestColor=key; }
+      }
+      if(bestColor && bestCount >= 5){
+        const [r,g,b] = bestColor.split(',').map(Number);
+        const currentKey = data[i]+','+data[i+1]+','+data[i+2];
+        if(currentKey !== bestColor){
+          out[i]=r; out[i+1]=g; out[i+2]=b; out[i+3]=255;
+        }
+      }
+    }
+  }
+  ctx.putImageData(new ImageData(out,W,H),0,0);
+  pushHistory(); refreshStats();
+}
+document.getElementById('outlineBtn').onclick = ()=>{
+  const mode = document.getElementById('outlineMode').value;
+  const area = getSelectedArea();
+  const img = ctx.getImageData(0,0,W,H);
+  const data = img.data;
+  const src = new Uint8ClampedArray(data);
+  const alphaAt=(x,y)=>{ if(x<area.x0||y<area.y0||x>area.x1||y>area.y1) return 0; return src[(y*W+x)*4+3]; };
+  if(mode==='inner'){
+    for(let y=area.y0;y<=area.y1;y++)for(let x=area.x0;x<=area.x1;x++){
+      const i=(y*W+x)*4;
+      if(src[i+3]<10) continue;
+      const edge = alphaAt(x-1,y)<10||alphaAt(x+1,y)<10||alphaAt(x,y-1)<10||alphaAt(x,y+1)<10;
+      if(edge){
+        const r=src[i],g=src[i+1],b=src[i+2];
+        data[i]=r*0.4; data[i+1]=g*0.4; data[i+2]=b*0.4;
+      }
+    }
+  } else {
+    for(let y=area.y0;y<=area.y1;y++)for(let x=area.x0;x<=area.x1;x++){
+      if(alphaAt(x,y)>=10) continue;
+      const neighborOpaque = alphaAt(x-1,y)>=10||alphaAt(x+1,y)>=10||alphaAt(x,y-1)>=10||alphaAt(x,y+1)>=10;
+      if(neighborOpaque){
+        const i=(y*W+x)*4;
+        if(mode==='black'){ data[i]=0;data[i+1]=0;data[i+2]=0;data[i+3]=255; }
+        else{
+          let r=0,g=0,b=0,c=0;
+          const offs=[[-1,0],[1,0],[0,-1],[0,1]];
+          for(const off of offs){
+            const nx=x+off[0],ny=y+off[1]; if(nx<area.x0||ny<area.y0||nx>area.x1||ny>area.y1) continue;
+            if(nx<0||ny<0||nx>=W||ny>=H) continue;
+            const ni=(ny*W+nx)*4;
+            if(src[ni+3]>=10){r+=src[ni];g+=src[ni+1];b+=src[ni+2];c++;}
+          }
+          if(c>0){ data[i]=(r/c)*0.5; data[i+1]=(g/c)*0.5; data[i+2]=(b/c)*0.5; data[i+3]=255; }
+        }
+      }
+    }
+  }
+  ctx.putImageData(img,0,0);
+  pushHistory();
+  refreshStats();
+};
+
+document.getElementById('flipH').onclick = ()=>{
+  const tmp=document.createElement('canvas'); tmp.width=W;tmp.height=H;
+  const tctx=tmp.getContext('2d'); tctx.translate(W,0); tctx.scale(-1,1); tctx.drawImage(mainCanvas,0,0);
+  ctx.clearRect(0,0,W,H); ctx.drawImage(tmp,0,0); pushHistory(); refreshStats();
+};
+document.getElementById('flipV').onclick = ()=>{
+  const tmp=document.createElement('canvas'); tmp.width=W;tmp.height=H;
+  const tctx=tmp.getContext('2d'); tctx.translate(0,H); tctx.scale(1,-1); tctx.drawImage(mainCanvas,0,0);
+  ctx.clearRect(0,0,W,H); ctx.drawImage(tmp,0,0); pushHistory(); refreshStats();
+};
+document.getElementById('rotate90').onclick = ()=>{
+  const tmp=document.createElement('canvas'); tmp.width=H;tmp.height=W;
+  const tctx=tmp.getContext('2d'); tctx.translate(H,0); tctx.rotate(Math.PI/2); tctx.drawImage(mainCanvas,0,0);
+  setCanvasSize(H,W);
+  ctx.clearRect(0,0,W,H); ctx.drawImage(tmp,0,0);
+  pushHistory(); fitToScreen(); refreshStats();
+};
+
+document.getElementById('compareBtn').onclick = ()=>{
+  if(!originalImageData){ alert('No original image loaded.'); return; }
+  compareMode = !compareMode;
+  if(compareMode){
+    const tmp = document.createElement('canvas'); tmp.width=W;tmp.height=H;
+    tmp.getContext('2d').putImageData(originalImageData,0,0);
+    octx.clearRect(0,0,W,H);
+    octx.save();
+    octx.beginPath(); octx.rect(0,0,W/2,H); octx.clip();
+    octx.drawImage(tmp,0,0);
+    octx.restore();
+    octx.strokeStyle='#5be3c0'; octx.lineWidth=1/zoom;
+    octx.beginPath(); octx.moveTo(W/2,0); octx.lineTo(W/2,H); octx.stroke();
+  } else {
+    octx.clearRect(0,0,W,H); drawGrid();
+  }
+};
+
+function countColors(imgData){
+  const set = new Set();
+  const data = imgData.data;
+  for(let i=0;i<data.length;i+=4){ if(data[i+3]<10) continue; set.add(data[i]+','+data[i+1]+','+data[i+2]); }
+  return set.size;
+}
+function refreshStats(resetOriginal){
+  const img = ctx.getImageData(0,0,W,H);
+  const now = countColors(img);
+  if(resetOriginal || originalColorCount===0){ originalColorCount = now; }
+  document.getElementById('statOrig').textContent = originalColorCount;
+  document.getElementById('statNow').textContent = now;
+  const reduction = originalColorCount>0 ? Math.round((1-now/originalColorCount)*100) : 0;
+  document.getElementById('statReduction').textContent = reduction+'%';
+  document.getElementById('statSize').textContent = W+' x '+H+' px';
+  document.getElementById('topStatus').textContent = W+'x'+H+'px, '+now+' colors';
+}
+refreshStats(true);
+
+document.getElementById('exportPngBtn').onclick = ()=>{
+  mainCanvas.toBlob(blob=>downloadBlob(blob,'pixelforge-export.png'));
+};
+
+const DEFAULT_PALETTE = ['#1A1C2C','#5D275D','#B13E53','#EF7D57','#FFCD75','#A7F070','#38B764','#257179','#29366F','#3B5DC9','#41A6F6','#73EFF7','#F4F4F4','#94B0C2','#566C86','#333C57'];
+if(!loadPaletteFromStorage()){
+  DEFAULT_PALETTE.forEach(addPaletteColor);
+}
+renderPalette();
+renderPresetList();
+setCurrentColor(palette.length? palette[palette.length-1].hex : '#5BE3C0');
+
+window.addEventListener('resize', ()=>{ applyZoom(); });
+
+const HELP_CONTENT = [
+  {cat:'Getting started', title:'Upload an image', desc:'Click "Upload image" in the Image panel, or just drag & drop a picture onto the canvas.'},
+  {cat:'Getting started', title:'Zoom in and out', desc:'Use the zoom slider in the top toolbar, the +/- buttons, Ctrl/Cmd + scroll wheel over the canvas, or pinch with two fingers on a trackpad/touchscreen. Click "Fit" to fit the whole image on screen.'},
+  {cat:'Getting started', title:'Pan / move around the canvas', desc:'Hold Space and drag, use the Pan tool (hand icon), or drag with two fingers on a trackpad.'},
+  {cat:'Tools', title:'Pencil', desc:'Draws pixels with the current color. Change the brush size (1-100) in the top toolbar.'},
+  {cat:'Tools', title:'Line / Rectangle', desc:'Click and drag to draw a straight line or a rectangle outline.'},
+  {cat:'Tools', title:'Fill (bucket)', desc:'Fills all connected pixels of the same color, starting where you click.'},
+  {cat:'Tools', title:'Replace all', desc:'Replaces every pixel of that exact color anywhere in the image, even if not touching each other.'},
+  {cat:'Tools', title:'Eraser', desc:'Erases pixels to transparent.'},
+  {cat:'Tools', title:'Color picker', desc:'Click any pixel to make its color the active drawing color.'},
+  {cat:'Tools', title:'Selection (rectangle)', desc:'Drag a rectangle. Every edit you make afterwards (mapping, merging, dithering, outline...) is limited to that area, until you clear it.'},
+  {cat:'Tools', title:'Magic Wand', desc:'Click a pixel to select similar colors, based on a tolerance slider (chroma + lightness distance). Turn off "Contiguous" to select matching colors anywhere in the image, not just touching pixels.'},
+  {cat:'Tools', title:'RPMT clean (magic icon)', desc:'One click: automatically finds and removes single stray pixels whose color clearly does not match their surroundings.'},
+  {cat:'Tools', title:'Pan tool', desc:'Drag to scroll the canvas around, handy at high zoom levels.'},
+  {cat:'Palette', title:'Add colors to the palette', desc:'Pick a color (hex box or color picker), then click "Add to palette". Your palette is saved automatically in your browser (localStorage), so it is still there after a reload.'},
+  {cat:'Palette', title:'Extract palette from image', desc:'Pulls out the most common colors straight from your loaded image.'},
+  {cat:'Palette', title:'Import / export palette', desc:'Supports your own JSON format, GIMP .gpl files, and extracting unique colors from a PNG palette strip.'},
+  {cat:'Palette', title:'Keep / exclude colors (the small dot)', desc:'Click the little circle in the top-left of a swatch to mark it kept or excluded. Excluded colors are ignored by "Reduce image to kept colors".'},
+  {cat:'Palette', title:'Palette presets folder', desc:'Click the little arrow next to "Palette" and choose your local "Palettes" folder once. Every PNG inside becomes a clickable preset (named after the file) that instantly loads its colors as your active palette.'},
+  {cat:'Reduce to kept colors', title:'What this does', desc:'Snaps every pixel in the (optional) selection to the nearest color you have marked "keep" in your palette. Great for manually curating exactly which colors survive.'},
+  {cat:'Reduce to kept colors', title:'Show changed pixels', desc:'After reducing, pixels that actually changed color get a dashed outline so you can see exactly what was affected. This overlay is only shown on screen; it is never included when you export a PNG. Off by default.'},
+  {cat:'Palette mapping', title:'Apply palette', desc:'Maps the whole image (or selection) onto your palette using CIE Lab color distance, which matches human color perception better than plain RGB.'},
+  {cat:'Palette mapping', title:'Dithering & dither amount', desc:'Dithering scatters palette colors in a pattern to fake gradients that your small palette cannot represent directly. Off by default. The amount slider blends between flat/clean (0%) and full-detail/grainier (100%). There is a real trade-off: very few colors cannot fully preserve a complex photo, so try different amounts to taste.'},
+  {cat:'Optimization', title:'Paint similar colors', desc:'Define a color range between Color A and Color B; any pixel whose color falls close to that line gets repainted to your target color. Good for cleaning up gradients or noisy regions.'},
+  {cat:'Optimization', title:'Remove anti-aliasing', desc:'Snaps soft/semi-transparent edge pixels to a solid neighboring color, for a crisp pixel-art look.'},
+  {cat:'Optimization', title:'Manual dithering (Bayer / Floyd-Steinberg)', desc:'Applies an ordered (Bayer) or error-diffusion (Floyd-Steinberg) dither pattern directly, using your current palette.'},
+  {cat:'Optimization', title:'Quick scale (2x/4x/8x/0.5x/0.25x)', desc:'Fast preset scaling. Upscaling uses crisp nearest-neighbor (no blur). Downscaling below 1x uses dominant-color box sampling so no detail is randomly dropped.'},
+  {cat:'Optimization', title:'Custom size resize', desc:'Type an exact target width and height (e.g. 1400x1400 to 256x256). With "No-crop box sampling" on, every source pixel is taken into account when picking each destination pixel\'s color, instead of skipping rows/columns like naive scaling.'},
+  {cat:'Optimization', title:'Check 1:1 downscale', desc:'Tells you whether your current image can be shrunk by an integer factor (2, 4 or 8) with zero information loss - useful when an image was upscaled from something smaller originally.'},
+  {cat:'Optimization', title:'Outline', desc:'Adds a black, colored, or inward-facing outline around opaque shapes.'},
+  {cat:'General', title:'Undo / Redo', desc:'Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z (or Ctrl+Y) to redo. Every tool and filter is undoable, including resizing.'},
+  {cat:'General', title:'Compare before/after', desc:'Shows a split view: your original upload on the left half, your current edit on the right half.'},
+  {cat:'General', title:'Export', desc:'Saves your current canvas as a PNG file. Selection outlines and highlight overlays are never included in the export.'},
+];
+function renderHelp(filter){
+  const list = document.getElementById('helpList');
+  const empty = document.getElementById('helpEmpty');
+  const q = (filter||'').trim().toLowerCase();
+  const items = HELP_CONTENT.filter(h=>{
+    if(!q) return true;
+    return (h.title+' '+h.desc+' '+h.cat).toLowerCase().includes(q);
+  });
+  list.innerHTML = '';
+  items.forEach(h=>{
+    const div = document.createElement('div');
+    div.className = 'helpItem';
+    div.innerHTML = '<div class="cat">'+h.cat+'</div><div class="title">'+h.title+'</div><div class="desc">'+h.desc+'</div>';
+    list.appendChild(div);
+  });
+  if(items.length===0){
+    const div = document.createElement('div');
+    div.style.color = 'var(--muted2)';
+    div.style.textAlign = 'center';
+    div.style.padding = '30px 0';
+    div.style.fontSize = '12px';
+    div.textContent = 'No matching help topics. Try a different search term.';
+    list.appendChild(div);
+  }
+}
+const helpOverlay = document.getElementById('helpOverlay');
+const helpSearch = document.getElementById('helpSearch');
+document.getElementById('helpBtn').onclick = ()=>{
+  helpOverlay.classList.add('open');
+  helpSearch.value = '';
+  renderHelp('');
+  setTimeout(()=>helpSearch.focus(), 30);
+};
+document.getElementById('helpCloseBtn').onclick = ()=>helpOverlay.classList.remove('open');
+helpOverlay.addEventListener('mousedown', e=>{ if(e.target===helpOverlay) helpOverlay.classList.remove('open'); });
+helpSearch.addEventListener('input', e=>renderHelp(e.target.value));
+window.addEventListener('keydown', e=>{
+  if(e.key==='Escape') helpOverlay.classList.remove('open');
+  if(e.key==='?' && document.activeElement.tagName!=='INPUT') helpOverlay.classList.add('open');
+});
+})();
+</script>
+</body>
+</html>
